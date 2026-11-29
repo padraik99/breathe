@@ -2,6 +2,50 @@
 
 Newest first. Dates are when the change landed in the repo.
 
+## 2026-11-29 — RR Compare: is a cheap strap good enough for HRV?
+
+A second page, `rr.html`, separate from the app. It connects two heart-rate
+straps at once over Web Bluetooth and compares their RR intervals beat by beat.
+Built to settle whether a Coospo strap can stand in for the Polar H10 in
+breathing sessions, where average heart rate agreeing says nothing about whether
+the millisecond-level intervals agree.
+
+**The hard part was timing, not statistics.** Polar sends about once a second
+with whatever beats it holds, and a resting heart beats at nearly the same rate,
+so the delay between a beat and its packet drifts slowly across a whole second.
+Three approaches to spotting lost packets failed in turn against that:
+
+- a median of recent delays wandered with the drift;
+- a short rolling minimum did the same, more slowly;
+- comparing the delay floor before and after a suspect point could not tell a
+  lost packet from the beat slipping past the send schedule.
+
+What works is counting send slots. Spacing rounds to whole periods; a packet
+less than half a period after the last means the last was late; a skipped slot
+is a loss. Straps on a fixed clock are recognised two ways: they send packets
+with no beat in them, or their spacing does not correlate with the intervals
+they carry. Per-beat straps get one exception, a packet that carries enough
+beat time to fill the hole, which is two beats sent at once, not a loss.
+
+**The dangerous failure is pairing each beat with its neighbour.** That reports
+ordinary beat-to-beat change as disagreement between the straps, which is the
+one thing this page must never do. The offset is found as a needle in 4 ms
+bins, and when the histogram has rival peaks the one whose paired intervals
+agree wins. A bug in the first version smoothed only occupied bins, so a needle
+split across two bins was never even a candidate, and it locked one beat out.
+
+**Radio is not detection.** A beat one strap has and the other lacks counts
+against the sensor only if no drop-out on either strap explains it. With 1% of
+packets lost on each strap, an honest comparison of two identical sensors
+otherwise read as "not interchangeable".
+
+`tools/rr-test.mjs` checks every reported figure against simulated straps with
+known beats: Polar-style, per-beat with batching and drift, BPM-derived and
+smoothing straps. It passed 299 of 300 random seeds; the one failure needs two
+late packets in a row followed by a loss, and costs one successive difference.
+The browser demo (`?demo&speed=30`) was run headless at Pixel width, including
+CSV export and reload.
+
 ## 2026-10-15 — Ember, and why it did not need grading
 
 A third film: a single jelly lit against black, red-magenta, pulsing. Named

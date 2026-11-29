@@ -116,6 +116,21 @@ you breathe before your oxygen ran out. The app states this on every dive patter
 - Handles the two iOS traps: flips the audio session to `playback` so the ringer
   switch doesn't mute it, and takes a Wake Lock so the screen stays up
 
+## RR Compare
+
+**https://padraik99.github.io/breathe/rr.html**
+
+A separate page for checking a heart-rate strap against another one. Wear both,
+connect both over Bluetooth, breathe slowly for 5–10 minutes, and it pairs the
+two straps' beat-to-beat (RR) intervals and reports whether they agree well
+enough to use interchangeably for HRV: limits of agreement, RMSSD on matched
+beats, beats only one strap detected, and two signs of a strap that is not timing
+beats at all (intervals that equal 60,000 ÷ a whole BPM, and a flattened
+breathing wave). Raw recordings save as CSV and reload for re-analysis.
+
+Web Bluetooth only: Chrome on Android or desktop. iPhones do not support it in
+any browser. `rr.html?demo&speed=30` runs it against two simulated straps.
+
 ## Limits
 
 Audio stops when iOS backgrounds the app, so it can't run behind a locked screen.
@@ -142,6 +157,9 @@ The pattern table in this README is **generated** from the `PATTERNS` array in
 ```
 node tools/sync-readme.mjs
 ```
+
+For `rr.html`, run `node tools/rr-test.mjs`. It checks the analysis against
+simulated straps whose true beats are known; `SEED=n` changes the simulation.
 
 Rhythms and durations drift the moment the code changes, so they are derived.
 The reasoning under *Why these patterns* is hand-written and stays that way —

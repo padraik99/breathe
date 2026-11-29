@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1119">
+<title>RR Compare</title>
+<style>
+:root{
+  --bg0:#16212f;--bg1:#060a10;
+  --a:#f2c14e;--b:#5fc7c0;
+  --tx:#eef2f5;--tx2:rgba(238,242,245,.66);--tx3:rgba(238,242,245,.40);
+  --edge:rgba(220,235,255,.14);--surf:rgba(220,235,255,.05);
+  --bad:#ef7d6b;--good:#8fd18b;--mid:#e8c26a;
+}
+*{box-sizing:border-box}
+/* solid base everywhere; the gradient scrolls with the page, because mobile
+   Chrome handles fixed backgrounds unreliably and anything past them went white */
+html{background:var(--bg1)}
+html,body{margin:0;min-height:100%;color:var(--tx);
+  background:radial-gradient(120% 900px at 50% 0%,var(--bg0),var(--bg1) 100%) no-repeat,var(--bg1);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  -webkit-tap-highlight-color:transparent}
+main{max-width:720px;margin:0 auto;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) 16px calc(env(safe-area-inset-bottom,0px) + 48px)}
+h1{font-weight:600;font-size:22px;margin:0 0 2px}
+h2{font-weight:600;font-size:16px;margin:22px 0 8px}
+.sub{color:var(--tx2);font-size:14px;margin:0 0 16px}
+.banner{border:1px solid var(--bad);background:rgba(239,125,107,.10);border-radius:12px;
+  padding:10px 12px;font-size:14px;line-height:1.45;margin-bottom:14px}
+.hidden{display:none!important}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--edge);background:var(--surf);border-radius:16px;padding:12px;min-width:0}
+.top{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tx2);min-width:0}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.A .dot,.kA{background:var(--a)} .B .dot,.kB{background:var(--b)}
+.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);font-weight:600}
+.bpm{font-size:40px;font-weight:300;font-variant-numeric:tabular-nums;margin:8px 0 0;line-height:1}
+.bpm small{font-size:13px;color:var(--tx3);margin-left:4px}
+.meta{font-size:12px;color:var(--tx2);font-variant-numeric:tabular-nums;margin-top:6px;line-height:1.55}
+.status{font-size:12px;color:var(--tx3);margin-top:2px;min-height:1.4em}
+button{font:inherit;font-size:14px;color:var(--tx);background:rgba(255,255,255,.07);
+  border:1px solid var(--edge);border-radius:999px;padding:9px 14px;cursor:pointer}
+button:disabled{opacity:.38;cursor:default}
+.card button{width:100%;margin-top:10px}
+.chartbox{margin-top:12px;border:1px solid var(--edge);background:var(--surf);border-radius:16px;padding:10px 10px 6px}
+canvas{display:block;width:100%;height:190px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--tx2);padding:4px 4px 2px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.rec{display:flex;gap:10px;align-items:center;margin-top:14px}
+#recBtn{flex:1;padding:14px;font-size:16px;font-weight:600;border-color:rgba(242,193,78,.45);background:rgba(242,193,78,.12)}
+#recBtn.on{border-color:rgba(239,125,107,.6);background:rgba(239,125,107,.16)}
+.hint{font-size:13px;color:var(--tx2);line-height:1.5;margin:10px 2px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--edge);text-align:right;vertical-align:top}
+th:first-child,td:first-child{text-align:left;color:var(--tx2);font-weight:400}
+thead th{font-size:12px;color:var(--tx2);font-weight:600}
+thead th span{display:inline-flex;align-items:flex-start;gap:6px;text-align:left}
+thead th .dot{margin-top:3px}
+.verdict{border-radius:14px;padding:12px 14px;margin:10px 0 0;font-size:15px;line-height:1.5;border:1px solid var(--edge)}
+.verdict.good{border-color:rgba(143,209,139,.5);background:rgba(143,209,139,.08)}
+.verdict.mid{border-color:rgba(232,194,106,.5);background:rgba(232,194,106,.08)}
+.verdict.bad{border-color:rgba(239,125,107,.55);background:rgba(239,125,107,.08)}
+.verdict p{margin:0 0 6px}.verdict p:last-child{margin:0}
+.flag{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.small{font-size:12px;color:var(--tx3);line-height:1.5;margin-top:10px}
+details{margin-top:22px;border-top:1px solid var(--edge);padding-top:12px}
+summary{cursor:pointer;color:var(--tx2);font-size:14px}
+details ol,details ul{font-size:14px;line-height:1.55;color:var(--tx2);padding-left:20px}
+a{color:var(--b)}
+</style>
+</head>
+<body>
+<main>
+  <h1>RR Compare</h1>
+  <p class="sub">Two heart-rate straps, one session, compared beat by beat.</p>
+
+  <div id="noBt" class="banner hidden">This browser can’t talk to Bluetooth sensors. On Android, open this page in <b>Chrome</b>. iPhones don’t support it in any browser. You can still load a saved recording below.</div>
+  <div id="demoNote" class="banner hidden" style="border-color:var(--mid);background:rgba(232,194,106,.08)">Demo mode: both sensors are simulated.</div>
+
+  <div class="cards">
+    <section class="card A" id="cardA">
+      <div class="top"><span class="dot"></span><span class="name" data-f="name">Sensor A</span></div>
+      <div class="status" data-f="status">Not connected</div>
+      <div class="bpm"><span data-f="bpm">--</span><small>bpm</small></div>
+      <div class="meta">RR <span data-f="rr">--</span> ms<br>Beats <span data-f="beats">0</span> · Battery <span data-f="bat">--</span></div>
+      <button data-act="conn">Connect</button>
+    </section>
+    <section class="card B" id="cardB">
+      <div class="top"><span class="dot"></span><span class="name" data-f="name">Sensor B</span></div>
+      <div class="status" data-f="status">Not connected</div>
+      <div class="bpm"><span data-f="bpm">--</span><small>bpm</small></div>
+      <div class="meta">RR <span data-f="rr">--</span> ms<br>Beats <span data-f="beats">0</span> · Battery <span data-f="bat">--</span></div>
+      <button data-act="conn">Connect</button>
+    </section>
+  </div>
+
+  <div class="chartbox">
+    <canvas id="chart"></canvas>
+    <div class="legend"><span><i class="kA"></i>A</span><span><i class="kB"></i>B</span><span style="margin-left:auto">RR interval, last 60 s</span></div>
+  </div>
+
+  <div class="rec">
+    <button id="recBtn" disabled>Start recording</button>
+  </div>
+  <p class="hint" id="recHint">Connect at least one sensor. Sit still and breathe slowly for 5–10 minutes; the slow breathing gives both straps the same clear wave to follow.</p>
+
+  <section id="results" class="hidden">
+    <h2>Results</h2>
+    <div id="verdict"></div>
+    <h2>Each sensor</h2>
+    <table id="perSensor"></table>
+    <div id="pairBlock">
+      <h2>Agreement, matched beats</h2>
+      <table id="pairTable"></table>
+    </div>
+    <p class="small" id="notes"></p>
+  </section>
+
+  <div class="row">
+    <button id="expRaw" disabled>Save raw CSV</button>
+    <button id="expBeats" disabled>Save beats CSV</button>
+    <button id="copySum" disabled>Copy summary</button>
+    <button id="loadBtn">Load raw CSV</button>
+    <input type="file" id="loadFile" accept=".csv,text/csv" class="hidden">
+  </div>
+
+  <details>
+    <summary>How to run a fair test</summary>
+    <ol>
+      <li>Disconnect both straps from the watch and close Polar Flow. Cheaper straps often accept only one connection.</li>
+      <li>Wear both at once, one just above the other, electrodes wet. Both need skin contact before they stream.</li>
+      <li>Connect A, then B. Wait until both show a heart rate.</li>
+      <li>Press record, sit still and breathe slowly (Resonance in <a href="./">Breathe</a> works well). Keep this screen on; it asks the phone not to sleep.</li>
+      <li>Stop after 5–10 minutes. Swap which strap sits higher and repeat once, so position isn’t mistaken for the sensor.</li>
+    </ol>
+    <ul>
+      <li><b>RMSSD</b> is the standard beat-to-beat HRV figure; it is what most HRV apps report.</li>
+      <li><b>Limits of agreement</b>: 95% of paired intervals differ by no more than this.</li>
+      <li><b>Whole-number-BPM share</b>: how many intervals equal exactly 60,000 ÷ a whole BPM. Real beat timing hits that by chance about 5% of the time; intervals computed from a rounded heart rate hit it nearly always.</li>
+      <li><b>Breathing wave</b>: the heart-rate swing that follows each breath. A sensor that smooths intervals shows a smaller wave than one that times every beat.</li>
+    </ul>
+    <p class="small">The verdict thresholds are a rule of thumb, not a published standard.</p>
+  </details>
+</main>
+
+<script>
+'use strict';
+
+/* --- analysis:start --- (pure functions; tools/rr-test.mjs loads this block) */
+var RR_UNIT = 1000 / 1024;   // Bluetooth heart-rate RR intervals are in 1/1024 s
+
+
+function median(xs) {
+  if (!xs.length) return NaN;
+  var s = xs.slice().sort(function (a, b) { return a - b; }), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function mean(xs) { var t = 0; for (var i = 0; i < xs.length; i++) t += xs[i]; return xs.length ? t / xs.length : NaN; }
+function sd(xs) {
+  if (xs.length < 2) return NaN;
+  var m = mean(xs), t = 0;
+  for (var i = 0; i < xs.length; i++) t += (xs[i] - m) * (xs[i] - m);
+  return Math.sqrt(t / (xs.length - 1));
+}
+
+// Heart Rate Measurement characteristic (0x2A37)
+function parseHRM(dv) {
+  var flags = dv.getUint8(0), i = 1, bpm;
+  if (flags & 1) { bpm = dv.getUint16(i, true); i += 2; } else { bpm = dv.getUint8(i); i += 1; }
+  var contact = (flags & 4) ? !!(flags & 2) : null;
+  var energy = null;
+  if (flags & 8) { energy = dv.getUint16(i, true); i += 2; }
+  var raw = [];
+  if (flags & 16) { while (i + 1 < dv.byteLength) { raw.push(dv.getUint16(i, true)); i += 2; } }
+  return { bpm: bpm, contact: contact, energy: energy, raw: raw };
+}
+
+/*
+ * Beat times come from the sensor's own intervals, summed: that keeps the spacing
+ * exact. Arrival times only anchor the sum to the phone's clock.
+ *
+ * Arrival minus summed time (d) is radio latency plus however long the strap held
+ * the beat. Polar sends about once a second, and a resting heart beats at nearly
+ * the same rate, so the holding time drifts slowly across a whole second: d
+ * alone cannot tell a lost notification from the beat slipping past the send
+ * schedule. Arrival spacing can. A loss doubles the gap since the previous
+ * notification of any kind (a Polar keeps its cadence even with no beat to
+ * report) AND leaves the sum behind the clock by most of a beat. A late packet
+ * does both too, but the next notification undoes it, so that is excluded.
+ *
+ * The beat after a loss is marked `gap`, so no successive difference is taken
+ * across it. A beat cannot arrive before it happened, so each unbroken stretch
+ * is anchored on its own lowest d; matching re-finds the offset at every gap.
+ */
+function buildBeats(notifs) {
+  var beats = [], firsts = [], ds = [], every = [], c = 0, empties = 0;
+  for (var n = 0; n < notifs.length; n++) {
+    var x = notifs[n];
+    if (n > 0) every.push(x.t - notifs[n - 1].t);
+    if (x.raw && x.raw.length) {
+      firsts.push(beats.length);
+      for (var k = 0; k < x.raw.length; k++) {
+        c += x.raw[k] * RR_UNIT;
+        beats.push({ t: c, rr: x.raw[k] * RR_UNIT, raw: x.raw[k], gap: false });
+      }
+      ds.push(x.t - c);
+    } else if (x.contact !== false) empties++;
+  }
+  if (!ds.length) return beats;
+  var cadence = median(every) || 1000;
+  var segs = [0], mark = function (j) { if (j > 0 && segs[segs.length - 1] !== j) { segs.push(j); beats[firsts[j]].gap = true; } };
+  /*
+   * Count send slots. Each spacing rounds to whole periods of the strap's usual
+   * spacing; a packet less than half a period after the previous one means the
+   * previous one was late, not that a slot was skipped. A skipped slot is a lost
+   * packet unless the next packet carries enough beat time to fill the hole: a
+   * per-beat strap sending two beats at once, or one long beat.
+   *
+   * A strap on a fixed clock (Polar) never batches, so for it a skipped slot is
+   * always a loss, even when the packet after it happens to hold two beats.
+   * Packets with no beat in them give that away; so does packet spacing that
+   * ignores the heartbeat (see tracksBeats). A late packet just before a loss
+   * looks exactly like a loss just before a late packet; the mark then lands one
+   * packet early, costing one successive difference.
+   */
+  var clocked = (empties >= 3 && empties > 0.01 * notifs.length) || !tracksBeats(notifs);
+  var steps = [1];
+  for (n = 1; n < notifs.length; n++) {
+    var st = Math.round((notifs[n].t - notifs[n - 1].t) / cadence);
+    if (st < 1) { if (steps[n - 1] > 1) steps[n - 1]--; st = 1; }
+    steps.push(st);
+  }
+  var pending = false, ne = -1, prevT = null;
+  for (n = 0; n < notifs.length; n++) {
+    if (steps[n] > 1 && n > 0) pending = true;
+    var r = notifs[n].raw || [];
+    if (!r.length) continue;
+    ne++;
+    if (pending && prevT !== null) {
+      var sum = 0; for (var k2 = 0; k2 < r.length; k2++) sum += r[k2] * RR_UNIT;
+      if (clocked || Math.abs(notifs[n].t - prevT - sum) > 0.3 * cadence) mark(ne);
+    }
+    pending = false; prevT = notifs[n].t;
+  }
+  segs.push(ds.length);
+  for (var s = 0; s + 1 < segs.length; s++) {
+    var lo = Infinity;
+    for (var j = segs[s]; j < segs[s + 1]; j++) lo = Math.min(lo, ds[j]);
+    var end = segs[s + 1] < firsts.length ? firsts[segs[s + 1]] : beats.length;
+    for (var b = firsts[segs[s]]; b < end; b++) beats[b].t += lo;
+  }
+  return beats;
+}
+
+// Does packet spacing follow the heartbeat? A per-beat strap sends when a beat
+// lands, so spacing correlates with the interval it carries; a strap on its own
+// clock sends every second whatever the heart does, so they do not correlate.
+// Lost and late packets make spacing outliers a second wide that would swamp the
+// correlation, so only spacings within half a period of the usual one count.
+function tracksBeats(notifs) {
+  var xs = [], ys = [], sp = [];
+  for (var n = 1; n < notifs.length; n++) sp.push(notifs[n].t - notifs[n - 1].t);
+  var cad = median(sp);
+  for (n = 1; n < notifs.length; n++) {
+    var r = notifs[n].raw || [], p = notifs[n - 1].raw || [], dt = notifs[n].t - notifs[n - 1].t;
+    if (r.length !== 1 || !p.length || Math.abs(dt - cad) > 0.5 * cad) continue;
+    xs.push(dt); ys.push(r[0] * RR_UNIT);
+  }
+  if (xs.length < 20) return true;
+  var mx = mean(xs), my = mean(ys), sxy = 0, sxx = 0, syy = 0;
+  for (var i = 0; i < xs.length; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) * (xs[i] - mx); syy += (ys[i] - my) * (ys[i] - my); }
+  return sxx > 0 && syy > 0 && sxy / Math.sqrt(sxx * syy) > 0.35;
+}
+
+/*
+ * Malik-style: an interval more than 20% away from the last good one, or outside
+ * 300–2000 ms. An interval just after a gap is still a real interval, but the
+ * last good one may be from a while ago, so it is judged against its neighbours
+ * on both sides instead. "Last good" starts from the opening beats, so a missed
+ * first beat is caught too.
+ */
+function flagArtifacts(beats) {
+  var near = function (i) {
+    var v = [];
+    for (var k = Math.max(0, i - 4); k <= Math.min(beats.length - 1, i + 4); k++) if (k !== i && beats[k].rr >= 300 && beats[k].rr <= 2000) v.push(beats[k].rr);
+    return v.length >= 3 ? median(v) : null;
+  };
+  var flags = [], last = near(0);
+  for (var i = 0; i < beats.length; i++) {
+    var r = beats[i].rr, bad = r < 300 || r > 2000, ref = beats[i].gap ? near(i) : last;
+    if (!bad && ref !== null && Math.abs(r - ref) > 0.2 * ref) bad = true;
+    flags.push(bad);
+    if (!bad) last = r;
+  }
+  return flags;
+}
+
+function rmssd(beats, flags) {
+  var d = [];
+  for (var i = 1; i < beats.length; i++) {
+    if (beats[i].gap || flags[i] || flags[i - 1]) continue;
+    d.push(beats[i].rr - beats[i - 1].rr);
+  }
+  var t = 0; for (var k = 0; k < d.length; k++) t += d[k] * d[k];
+  return { value: d.length ? Math.sqrt(t / d.length) : NaN, n: d.length };
+}
+
+function gcd(a, b) { while (b) { var t = b; b = a % b; a = t; } return a; }
+
+// Signs that intervals are not timed beat by beat
+function signature(beats) {
+  var g = 0, rep = 0, intHit = 0, n = beats.length;
+  for (var i = 0; i < n; i++) {
+    var r = beats[i].raw;
+    if (r > 0) g = gcd(g, r);
+    if (i > 0 && r === beats[i - 1].raw) rep++;
+    var bpm = Math.round(61440 / r);
+    if (bpm > 0 && Math.round(61440 / bpm) === r) intHit++;
+  }
+  return {
+    resolutionMs: g ? g * RR_UNIT : NaN,
+    repeatShare: n > 1 ? rep / (n - 1) : NaN,
+    intBpmShare: n ? intHit / n : NaN
+  };
+}
+
+/*
+ * The heart-rate swing that rides on each breath. RR is resampled at 4 Hz,
+ * detrended, Hann-windowed and scanned 0.05–0.35 Hz; for a sine of amplitude A
+ * the windowed DFT peak is A·N/4.
+ */
+function breathingWave(beats, flags) {
+  var t = [], v = [];
+  for (var i = 0; i < beats.length; i++) if (!flags[i]) { t.push(beats[i].t); v.push(beats[i].rr); }
+  if (t.length < 30 || t[t.length - 1] - t[0] < 60000) return null;
+  var step = 250, ys = [], j = 0;
+  for (var x = t[0]; x <= t[t.length - 1]; x += step) {
+    while (j < t.length - 2 && t[j + 1] < x) j++;
+    var f = (x - t[j]) / ((t[j + 1] - t[j]) || 1);
+    ys.push(v[j] + (v[j + 1] - v[j]) * Math.max(0, Math.min(1, f)));
+  }
+  var N = ys.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (var k = 0; k < N; k++) { sx += k; sy += ys[k]; sxx += k * k; sxy += k * ys[k]; }
+  var slope = (N * sxy - sx * sy) / (N * sxx - sx * sx), icpt = (sy - slope * sx) / N;
+  var w = [];
+  for (k = 0; k < N; k++) w.push((ys[k] - (icpt + slope * k)) * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / (N - 1))));
+  var best = { f: 0, mag: 0 };
+  for (var hz = 0.05; hz <= 0.35; hz += 0.001) {
+    var re = 0, im = 0, om = 2 * Math.PI * hz * step / 1000;
+    for (k = 0; k < N; k++) { re += w[k] * Math.cos(om * k); im -= w[k] * Math.sin(om * k); }
+    var mag = Math.sqrt(re * re + im * im);
+    if (mag > best.mag) best = { f: hz, mag: mag };
+  }
+  return { perMin: best.f * 60, ampMs: 4 * best.mag / N };
+}
+
+/*
+ * Pair beats across straps by time. Both timelines sit on the phone's clock but
+ * differ by radio latency, crystal drift and any re-anchoring at a gap.
+ *
+ * Both straps time the same beats, so the right offset lines every beat up to
+ * within a few ms: a needle in 4 ms bins. Being one beat out is the dangerous
+ * failure: it pairs each beat with its neighbour and reports beat-to-beat change
+ * as disagreement between the straps. So when the histogram has more than one
+ * plausible peak, the one whose paired intervals actually agree wins, and once
+ * locked the tolerance is tight and adapts to how closely the straps track.
+ */
+function offsetCandidates(a, b, fromIdx, untilT) {
+  var hist = {}, j = 0;
+  for (var i = fromIdx; i < a.length && (a[i].t < untilT || i < fromIdx + 4); i++) {
+    while (j < b.length && b[j].t < a[i].t - 1500) j++;
+    for (var q = j; q < b.length && b[q].t <= a[i].t + 1500; q++) {
+      var bin = Math.round((b[q].t - a[i].t) / 4);
+      hist[bin] = (hist[bin] || 0) + 1;
+    }
+  }
+  // smooth over ±1 bin first: a needle split across two bins peaks on the empty
+  // bin between them, which a loop over occupied bins alone would never visit
+  var S = {}, peaks = [];
+  for (var key in hist) for (var d = -1; d <= 1; d++) S[+key + d] = (S[+key + d] || 0) + hist[key];
+  for (key in S) {
+    var k = +key;
+    if (S[k] >= (S[k - 1] || 0) && S[k] > (S[k + 1] || 0)) peaks.push({ off: k * 4, n: S[k] });
+  }
+  peaks.sort(function (p, q) { return q.n - p.n; });
+  var out = [];
+  peaks.forEach(function (p) { if (out.length < 4 && out.every(function (o) { return Math.abs(o.off - p.off) > 100; })) out.push(p); });
+  return out;
+}
+function rrAgreement(a, b, fromIdx, untilT, off) {
+  var d = [], j = 0;
+  for (var i = fromIdx; i < a.length && (a[i].t < untilT || i < fromIdx + 4); i++) {
+    var p = a[i].t + off;
+    while (j < b.length && b[j].t < p - 30) j++;
+    if (j < b.length && Math.abs(b[j].t - p) <= 30) d.push(Math.abs(a[i].rr - b[j].rr));
+  }
+  return { n: d.length, med: d.length ? median(d) : Infinity };
+}
+function acquireOffset(a, b, fromIdx, untilT) {
+  var c = offsetCandidates(a, b, fromIdx, untilT);
+  if (!c.length) return null;
+  var best = c[0], bs = rrAgreement(a, b, fromIdx, untilT, best.off);
+  for (var k = 1; k < c.length; k++) {
+    if (c[k].n < 0.6 * best.n) continue;
+    var sc = rrAgreement(a, b, fromIdx, untilT, c[k].off);
+    if (sc.n >= 0.6 * bs.n && sc.med < 0.5 * bs.med) { best = c[k]; bs = sc; }
+  }
+  return best.off;
+}
+function matchBeats(a, b) {
+  var pairs = [];
+  if (!a.length || !b.length) return { pairs: pairs, offset: NaN };
+  var aG = [], bG = [];
+  a.forEach(function (x, i) { if (i > 0 && x.gap) aG.push(x.t); });
+  b.forEach(function (x, i) { if (i > 0 && x.gap) bG.push(x.t); });
+  var off = null, first = null, recent = [], devs = [], j = 0, miss = 0, bk = 0;
+  var reacquire = function (i) {
+    var until = a[i].t + 30000;
+    for (var k = 0; k < aG.length; k++) if (aG[k] > a[i].t) { until = Math.min(until, aG[k]); break; }
+    // before the first lock the offset is unknown, but both timelines sit on the
+    // phone's clock within radio latency, so B's next gap still bounds the window
+    if (bk < bG.length) until = Math.min(until, bG[bk] - (off === null ? 0 : off));
+    var o = acquireOffset(a, b, i, until);
+    if (o !== null) { off = o; recent = []; if (first === null) first = o; }
+    j = 0; while (j < b.length && b[j].t < a[i].t + (off || 0) - 1500) j++;
+    miss = 0;
+  };
+  // start where both straps are recording
+  var i0 = 0; while (i0 < a.length && a[i0].t < b[0].t - 1500) i0++;
+  if (i0 >= a.length) return { pairs: pairs, offset: NaN };
+  while (bk < bG.length && bG[bk] <= a[i0].t) bk++;
+  reacquire(i0);
+  if (off === null) return { pairs: pairs, offset: NaN };
+  while (bk < bG.length && bG[bk] - off <= a[i0].t) bk++;
+  for (var i = i0; i < a.length; i++) {
+    // either timeline may have been re-anchored at a gap: find the offset again
+    var bCrossed = bk < bG.length && bG[bk] - off <= a[i].t + 40;
+    if (i > i0 && (a[i].gap || bCrossed)) {
+      while (bk < bG.length && bG[bk] - off <= a[i].t + 40) bk++;
+      reacquire(i);
+    }
+    var tol = devs.length >= 5 ? Math.max(25, Math.min(80, 4 * median(devs) + 15)) : 40;
+    var p = a[i].t + off;
+    while (j < b.length && b[j].t < p - tol) j++;
+    if (j < b.length && Math.abs(b[j].t - p) <= tol) {
+      pairs.push([i, j]);
+      devs.push(Math.abs(b[j].t - p)); if (devs.length > 30) devs.shift();
+      recent.push(b[j].t - a[i].t); if (recent.length > 7) recent.shift();
+      off = median(recent); j++; miss = 0;
+    } else if (++miss >= 4) reacquire(i);
+  }
+  return { pairs: pairs, offset: first };
+}
+
+function analyseSensor(notifs) {
+  var beats = buildBeats(notifs), flags = flagArtifacts(beats), good = [];
+  for (var i = 0; i < beats.length; i++) if (!flags[i]) good.push(beats[i].rr);
+  var gaps = 0; for (i = 1; i < beats.length; i++) if (beats[i].gap) gaps++;
+  var mrr = mean(good);
+  return {
+    beats: beats, flags: flags, n: beats.length,
+    durationS: beats.length ? (beats[beats.length - 1].t - beats[0].t) / 1000 : 0,
+    meanHr: 60000 / mrr, rmssd: rmssd(beats, flags).value, sdnn: sd(good),
+    artifacts: flags.filter(Boolean).length, gaps: gaps,
+    sig: signature(beats), wave: breathingWave(beats, flags)
+  };
+}
+
+function comparePair(A, B) {
+  var m = matchBeats(A.beats, B.beats), P = m.pairs, diffs = [], sa = [], sb = [], valid = [];
+  for (var k = 0; k < P.length; k++) {
+    var ia = P[k][0], ib = P[k][1];
+    var ok = k > 0 && P[k - 1][0] === ia - 1 && P[k - 1][1] === ib - 1 &&
+      !A.beats[ia].gap && !B.beats[ib].gap && !A.flags[ia] && !B.flags[ib];
+    valid.push(ok);
+    if (ok) diffs.push(A.beats[ia].rr - B.beats[ib].rr);
+    if (ok && k > 0 && valid[k - 1]) {
+      sa.push(A.beats[ia].rr - A.beats[ia - 1].rr);
+      sb.push(B.beats[ib].rr - B.beats[ib - 1].rr);
+    }
+  }
+  // beats each sensor saw that the other didn't, inside the window both were recording
+  var lo = Math.max(A.beats[0] ? A.beats[0].t : 0, B.beats[0] ? B.beats[0].t - m.offset : 0) + 2000;
+  var hi = Math.min(A.beats.length ? A.beats[A.beats.length - 1].t : 0,
+                    B.beats.length ? B.beats[B.beats.length - 1].t - m.offset : 0) - 2000;
+  /*
+   * A beat one strap has and the other lacks is either the radio or detection
+   * (a missed or invented beat); only the second is the sensor. Radio means the
+   * other strap has a gap between the surrounding matched beats, or this beat
+   * sits within two beats of a gap on its own strap, where the timeline was
+   * re-anchored and may be a beat out.
+   */
+  var mA = A.beats.map(function () { return -1; }), mB = B.beats.map(function () { return -1; });
+  P.forEach(function (p) { mA[p[0]] = p[1]; mB[p[1]] = p[0]; });
+  var explained = function (mine, own, other, i) {
+    for (var g = Math.max(0, i - 2); g <= Math.min(own.length - 1, i + 2); g++) if (own[g].gap) return true;
+    var p = i, q = i;
+    while (p >= 0 && mine[p] < 0) p--;
+    while (q < mine.length && mine[q] < 0) q++;
+    var from = p >= 0 ? mine[p] + 1 : 0, to = q < mine.length ? mine[q] : other.length - 1;
+    for (var k = from; k <= to; k++) if (other[k].gap) return true;
+    return false;
+  };
+  var onlyA = 0, onlyB = 0, both = 0, detA = 0, detB = 0;
+  A.beats.forEach(function (x, i) {
+    if (x.t <= lo || x.t >= hi) return;
+    if (mA[i] >= 0) both++; else { onlyA++; if (!explained(mA, A.beats, B.beats, i)) detA++; }
+  });
+  B.beats.forEach(function (x, i) {
+    var t = x.t - m.offset;
+    if (t <= lo || t >= hi || mB[i] >= 0) return;
+    onlyB++; if (!explained(mB, B.beats, A.beats, i)) detB++;
+  });
+  var bias = mean(diffs), s = sd(diffs), absd = diffs.map(Math.abs);
+  var rq = function (xs) { var t = 0; xs.forEach(function (d) { t += d * d; }); return xs.length ? Math.sqrt(t / xs.length) : NaN; };
+  var ra = rq(sa), rb = rq(sb);
+  return {
+    pairs: P, valid: valid, offsetMs: m.offset, n: diffs.length, onlyA: onlyA, onlyB: onlyB, detA: detA, detB: detB,
+    matchedPct: both ? 100 * both / (both + onlyA + onlyB) : NaN,
+    detectPct: both ? 100 * both / (both + detA + detB) : NaN,
+    bias: bias, sd: s, loa: [bias - 1.96 * s, bias + 1.96 * s],
+    within5: absd.length ? 100 * absd.filter(function (d) { return d <= 5; }).length / absd.length : NaN,
+    within10: absd.length ? 100 * absd.filter(function (d) { return d <= 10; }).length / absd.length : NaN,
+    maxAbs: absd.length ? Math.max.apply(null, absd) : NaN,
+    rmssdA: ra, rmssdB: rb, rmssdDiffPct: 100 * Math.abs(ra - rb) / ((ra + rb) / 2)
+  };
+}
+
+function verdictFor(A, B, C) {
+  var out = [], level = 'good';
+  [['A', A], ['B', B]].forEach(function (e) {
+    if (!e[1]) return;
+    if (e[1].sig.intBpmShare > 0.5) {
+      level = 'bad';
+      out.push('Sensor ' + e[0] + '’s intervals look computed from a whole-number heart rate, not timed beat by beat (' +
+        Math.round(100 * e[1].sig.intBpmShare) + '% fit exactly). Don’t use it for HRV.');
+    }
+  });
+  if (!C) {
+    var S = A || B;
+    if (S.n < 120) return { level: 'mid', lines: ['Only ' + S.n + ' beats. Record at least 5 minutes for a usable RMSSD.'].concat(out) };
+    if (!out.length) out.push('One sensor recorded. Its intervals look like genuine beat timing; connect a second strap to compare.');
+    return { level: level === 'bad' ? 'bad' : 'mid', lines: out };
+  }
+  if (C.n < 120) return { level: 'mid', lines: ['Only ' + C.n + ' matched beats. Record at least 5 minutes before judging.'].concat(out) };
+  var half = Math.max(Math.abs(C.loa[0]), Math.abs(C.loa[1])), one = C.detA + C.detB;
+  var facts = 'Paired intervals agree within ±' + half.toFixed(0) + ' ms (95% of beats), RMSSD differs by ' +
+    C.rmssdDiffPct.toFixed(1) + '%, and ' + one + ' beat' + (one === 1 ? ' was' : 's were') + ' picked up by one strap only' +
+    (one ? ' (' + (100 - C.detectPct).toFixed(1) + '%).' : '.');
+  var head;
+  if (C.detectPct >= 99 && Math.abs(C.bias) < 2 && half <= 10 && C.rmssdDiffPct <= 5) head = 'Interchangeable for HRV. ' + facts;
+  else if (half <= 20 && C.rmssdDiffPct <= 10 && C.detectPct >= 97) {
+    head = 'Close enough for trends, not for swapping straps between sessions. ' + facts;
+    if (level === 'good') level = 'mid';
+  } else { head = 'Not interchangeable. Keep HRV records to one strap. ' + facts; level = 'bad'; }
+  out.unshift(head);
+  if (A.wave && B.wave && Math.abs(A.wave.perMin - B.wave.perMin) < 0.5) {
+    var r = B.wave.ampMs / A.wave.ampMs;
+    if (r < 0.8 || r > 1.25) out.push('Breathing wave: ' + (r < 1 ? 'B' : 'A') + ' shows ' + Math.round(100 * (1 - Math.min(r, 1 / r))) +
+      '% less swing than ' + (r < 1 ? 'A' : 'B') + ', a sign it smooths intervals.');
+  }
+  return { level: level, lines: out };
+}
+
+// raw CSV: one row per notification, lossless, re-loadable
+function toRawCsv(rec) {
+  var L = ['# rr-compare raw v1', '# started,' + (rec.started || ''), '# A,' + (rec.names.A || ''), '# B,' + (rec.names.B || ''),
+    'sensor,t_ms,bpm,contact,rr_raw'];
+  ['A', 'B'].forEach(function (id) {
+    rec[id].forEach(function (x) {
+      L.push(id + ',' + x.t.toFixed(3) + ',' + x.bpm + ',' + (x.contact === null ? '' : x.contact ? 1 : 0) + ',' + x.raw.join(';'));
+    });
+  });
+  return L.join('\n') + '\n';
+}
+function fromRawCsv(text) {
+  var rec = { A: [], B: [], names: { A: '', B: '' }, started: '' };
+  text.split(/\r?\n/).forEach(function (line) {
+    if (!line) return;
+    if (line[0] === '#') {
+      var m = /^# (A|B|started),(.*)$/.exec(line);
+      if (m) { if (m[1] === 'started') rec.started = m[2]; else rec.names[m[1]] = m[2]; }
+      return;
+    }
+    var c = line.split(',');
+    if ((c[0] !== 'A' && c[0] !== 'B') || c.length < 5) return;
+    rec[c[0]].push({ t: +c[1], bpm: +c[2], contact: c[3] === '' ? null : c[3] === '1',
+      raw: c[4] ? c[4].split(';').map(Number) : [] });
+  });
+  return rec;
+}
+/* --- analysis:end --- */
+
+var $ = function (id) { return document.getElementById(id); };
+var fmt = function (x, d) { return (x === null || x === undefined || !isFinite(x)) ? '–' : x.toFixed(d === undefined ? 0 : d); };
+var DEMO = /[?&]demo\b/.test(location.search);
+var SPEED = +(/[?&]speed=(\d+)/.exec(location.search) || [0, 1])[1];
+var BT = navigator.bluetooth;
+
+var simStart = performance.now();
+function clock() { return DEMO ? (performance.now() - simStart) * SPEED : performance.now(); }
+
+var slots = {};
+['A', 'B'].forEach(function (id) {
+  slots[id] = { id: id, card: $('card' + id), dev: null, ch: null, handler: null, name: '', live: [], rec: [],
+    bpm: null, rr: null, bat: null, contact: null, beats: 0, connected: false, wanted: false, tries: 0 };
+});
+var recording = false, t0 = 0, startedIso = '', hiddenMs = 0, hiddenAt = null, wake = null, lastResult = null, loaded = null;
+
+function field(id, f, v) { var el = slots[id].card.querySelector('[data-f="' + f + '"]'); if (el) el.textContent = v; }
+function setStatus(id, s) { field(id, 'status', s); }
+function paint(id) {
+  var s = slots[id];
+  field(id, 'name', s.name || 'Sensor ' + id);
+  field(id, 'bpm', s.bpm === null ? '--' : s.bpm);
+  field(id, 'rr', s.rr === null ? '--' : Math.round(s.rr));
+  field(id, 'beats', s.beats);
+  field(id, 'bat', s.bat === null ? '--' : s.bat + '%');
+  s.card.querySelector('[data-act="conn"]').textContent = s.connected || s.wanted ? 'Disconnect' : 'Connect';
+  $('recBtn').disabled = !recording && !(slots.A.connected || slots.B.connected);
+}
+
+function onHRM(id, t, dv) {
+  var s = slots[id], p;
+  try { p = parseHRM(dv); } catch (e) { return; }
+  s.bpm = p.bpm; s.contact = p.contact;
+  if (p.raw.length) { s.rr = p.raw[p.raw.length - 1] * RR_UNIT; s.beats += p.raw.length; }
+  var x = { t: t, bpm: p.bpm, contact: p.contact, raw: p.raw };
+  s.live.push(x);
+  while (s.live.length && s.live[0].t < t - 90000) s.live.shift();
+  // stored at 1 µs, which is also what the CSV writes, so a reloaded file is identical
+  if (recording) s.rec.push({ t: Math.round((t - t0) * 1000) / 1000, bpm: p.bpm, contact: p.contact, raw: p.raw });
+  if (p.contact === false) setStatus(id, 'No skin contact: wet the electrodes');
+  else if (!p.raw.length) setStatus(id, 'Streaming, but no RR intervals yet');
+  else setStatus(id, recording ? 'Recording' : 'Streaming');
+  paint(id); dirty = true;
+}
+
+/* ---------- Bluetooth ---------- */
+async function connect(id) {
+  var s = slots[id];
+  if (DEMO) { demoConnect(id); return; }
+  if (!BT) return;
+  var dev;
+  try {
+    dev = await BT.requestDevice({ filters: [{ services: ['heart_rate'] }], optionalServices: ['battery_service', 'device_information'] });
+  } catch (e) { setStatus(id, e.name === 'NotFoundError' ? 'Not connected' : 'Could not connect: ' + e.message); return; }
+  var other = slots[id === 'A' ? 'B' : 'A'];
+  if (other.dev && other.dev.id === dev.id) { setStatus(id, 'That strap is already ' + other.id + '. Pick the other one.'); return; }
+  s.dev = dev; s.name = dev.name || 'Unnamed sensor'; s.wanted = true; s.tries = 0;
+  dev.addEventListener('gattserverdisconnected', function () { onDrop(id); });
+  paint(id);
+  await attach(id);
+}
+async function attach(id) {
+  var s = slots[id];
+  try {
+    setStatus(id, 'Connecting…');
+    var server = await s.dev.gatt.connect();
+    var svc = await server.getPrimaryService('heart_rate');
+    var ch = await svc.getCharacteristic('heart_rate_measurement');
+    if (s.ch && s.handler) s.ch.removeEventListener('characteristicvaluechanged', s.handler);
+    s.handler = function (ev) { onHRM(id, clock(), ev.target.value); };
+    ch.addEventListener('characteristicvaluechanged', s.handler);
+    await ch.startNotifications();
+    s.ch = ch; s.connected = true; s.tries = 0;
+    setStatus(id, 'Waiting for data…'); paint(id);
+    readBattery(id, server);
+  } catch (e) {
+    s.connected = false; setStatus(id, 'Connection failed: ' + e.message); paint(id);
+    if (s.wanted && s.tries < 3) { s.tries++; setTimeout(function () { if (s.wanted && !s.connected) attach(id); }, 1500); }
+  }
+}
+async function readBattery(id, server) {
+  var s = slots[id];
+  try {
+    var bs = await server.getPrimaryService('battery_service');
+    var bc = await bs.getCharacteristic('battery_level');
+    s.bat = (await bc.readValue()).getUint8(0); paint(id);
+  } catch (e) { /* not every strap exposes it */ }
+}
+function onDrop(id) {
+  var s = slots[id];
+  s.connected = false; paint(id);
+  if (s.wanted) { setStatus(id, 'Dropped, reconnecting…'); s.tries = 0; setTimeout(function () { attach(id); }, 800); }
+  else setStatus(id, 'Not connected');
+}
+function disconnect(id) {
+  var s = slots[id];
+  s.wanted = false;
+  if (DEMO) { s.sim = null; s.connected = false; setStatus(id, 'Not connected'); paint(id); return; }
+  try { if (s.dev && s.dev.gatt.connected) s.dev.gatt.disconnect(); } catch (e) {}
+  s.connected = false; s.dev = null; s.ch = null; s.bpm = null; s.rr = null; s.bat = null; s.name = '';
+  setStatus(id, 'Not connected'); paint(id);
+}
+
+/* ---------- demo: a simulated heart and two straps ---------- */
+var heart = null;
+function heartTo(tEnd) {
+  if (!heart) heart = { t: clock(), beats: [], rnd: 1 };
+  while (heart.t < tEnd) {
+    var rr = 1000 + 75 * Math.sin(2 * Math.PI * heart.t / 10000) + 25 * Math.sin(2 * Math.PI * heart.t / 97000) + gauss() * 9;
+    heart.t += rr; heart.beats.push({ t: heart.t, rr: rr });
+  }
+}
+function gauss() { return (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; }
+function demoConnect(id) {
+  var fake = /[?&]demo=fake/.test(location.search);
+  var s = slots[id];
+  s.name = id === 'A' ? 'Sim · exact' : (fake ? 'Sim · BPM-derived' : 'Sim · drifty');
+  s.wanted = true; s.connected = true; s.bat = id === 'A' ? 83 : 60;
+  s.sim = { next: heart ? heart.beats.length : 0, queue: [], acc: [], smooth: null, drift: id === 'A' ? 0 : 8e-5, fake: fake && id === 'B' };
+  paint(id);
+}
+function hrmBytes(bpm, raws) {
+  var buf = new ArrayBuffer(2 + 2 * raws.length), dv = new DataView(buf);
+  dv.setUint8(0, (raws.length ? 16 : 0) | 4 | 2); dv.setUint8(1, Math.max(0, Math.min(255, Math.round(bpm))));
+  raws.forEach(function (r, i) { dv.setUint16(2 + 2 * i, r, true); });
+  return dv;
+}
+// A behaves like a Polar: one notification a second with whatever beats it holds, none included.
+// B notifies per beat, sometimes two at once, occasionally misses a beat, and its
+// crystal runs 80 ppm fast. Both lose 1% of notifications and delay 1% by 0.9 s.
+function demoSend(m, at) {
+  if (Math.random() < 0.01) at += 900;
+  at = Math.max(at, m.lastAt || 0); m.lastAt = at;   // radio delivers in order
+  m.queue.push({ at: at, bpm: m.smooth, raw: m.acc }); m.acc = [];
+}
+function demoTick() {
+  var now = clock(); heartTo(now);
+  ['A', 'B'].forEach(function (id) {
+    var s = slots[id], m = s.sim;
+    if (!m) return;
+    if (id === 'A' && m.flushAt === undefined) m.flushAt = now + 1000;
+    for (;;) {
+      var nb = m.next < heart.beats.length ? heart.beats[m.next].t : Infinity;
+      var nf = id === 'A' ? m.flushAt : Infinity;
+      if (Math.min(nb, nf) > now) break;
+      if (nf <= nb) { demoSend(m, nf + 20 + Math.random() * 40); m.flushAt += 1000; continue; }   // like a Polar: sends even with no beat
+      var b = heart.beats[m.next++], rr = b.rr * (1 + m.drift);
+      if (id === 'B' && !m.fake && Math.random() < 0.004) { m.pend = (m.pend || 0) + rr; continue; } // missed beat
+      if (m.pend) { rr += m.pend; m.pend = 0; }
+      m.smooth = m.smooth === null ? 60000 / rr : m.smooth * 0.8 + 0.2 * 60000 / rr;
+      m.acc.push(m.fake ? Math.round(61440 / Math.round(m.smooth)) : Math.round(rr / RR_UNIT));
+      if (id === 'B') { if (m.acc.length < 2 && Math.random() < 0.3) continue; demoSend(m, b.t + 30 + Math.random() * 90); }
+    }
+    while (m.queue.length && m.queue[0].at <= now) {
+      var q = m.queue.shift();
+      if (Math.random() < 0.01) continue;                                    // lost notification
+      onHRM(id, q.at, hrmBytes(q.bpm, q.raw));
+    }
+  });
+}
+
+/* ---------- recording ---------- */
+async function startRec() {
+  recording = true; t0 = clock(); startedIso = new Date().toISOString(); hiddenMs = 0; hiddenAt = null; loaded = null;
+  slots.A.rec = []; slots.B.rec = [];
+  $('recBtn').classList.add('on'); $('results').classList.add('hidden');
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  tickRec();
+}
+function stopRec() {
+  recording = false; $('recBtn').classList.remove('on'); $('recBtn').textContent = 'Start recording';
+  $('recHint').textContent = 'Results are below. Save the raw CSV if you want to keep this session.';
+  try { if (wake) wake.release(); } catch (e) {} wake = null;
+  if (hiddenAt !== null) { hiddenMs += performance.now() - hiddenAt; hiddenAt = null; }
+  var rec = { A: slots.A.rec, B: slots.B.rec, names: { A: slots.A.name, B: slots.B.name }, started: startedIso, hiddenMs: hiddenMs };
+  showResults(rec);
+}
+function tickRec() {
+  if (!recording) return;
+  var s = Math.floor((clock() - t0) / 1000);
+  $('recBtn').textContent = 'Stop · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  $('recHint').textContent = s < 300 ? 'Keep going. ' + (300 - s) + ' s to the 5-minute minimum.' : 'Enough for a verdict. Stop whenever you like.';
+  setTimeout(tickRec, 250);
+}
+document.addEventListener('visibilitychange', async function () {
+  if (!recording) return;
+  if (document.hidden) hiddenAt = performance.now();
+  else {
+    if (hiddenAt !== null) { hiddenMs += performance.now() - hiddenAt; hiddenAt = null; }
+    try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+});
+
+/* ---------- results ---------- */
+function showResults(rec) {
+  var A = rec.A.some(function (x) { return x.raw.length; }) ? analyseSensor(rec.A) : null;
+  var B = rec.B.some(function (x) { return x.raw.length; }) ? analyseSensor(rec.B) : null;
+  if (!A && !B) {
+    $('results').classList.remove('hidden');
+    $('verdict').innerHTML = '<div class="verdict bad"><p>No RR intervals were recorded. Check that the straps show a heart rate before pressing record.</p></div>';
+    $('perSensor').innerHTML = ''; $('pairBlock').classList.add('hidden'); $('notes').textContent = '';
+    return;
+  }
+  var C = A && B ? comparePair(A, B) : null;
+  var V = verdictFor(A, B, C);
+  lastResult = { rec: rec, A: A, B: B, C: C, V: V };
+
+  $('results').classList.remove('hidden');
+  $('verdict').innerHTML = '<div class="verdict ' + V.level + '">' + V.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>';
+
+  var cols = [['A', A], ['B', B]].filter(function (c) { return c[1]; });
+  var head = '<thead><tr><th></th>' + cols.map(function (c) {
+    return '<th><span><i class="dot k' + c[0] + '"></i>' + esc(rec.names[c[0]] || c[0]) + '</span></th>';
+  }).join('') + '</tr></thead>';
+  var row = function (label, f) { return '<tr><td>' + label + '</td>' + cols.map(function (c) { return '<td>' + f(c[1]) + '</td>'; }).join('') + '</tr>'; };
+  $('perSensor').innerHTML = head + '<tbody>' +
+    row('Beats', function (S) { return S.n + ' <span style="color:var(--tx3)">(' + fmt(S.durationS / 60, 1) + ' min)</span>'; }) +
+    row('Mean HR', function (S) { return fmt(S.meanHr, 1) + ' bpm'; }) +
+    row('RMSSD', function (S) { return fmt(S.rmssd, 1) + ' ms'; }) +
+    row('SDNN', function (S) { return fmt(S.sdnn, 1) + ' ms'; }) +
+    row('Artifacts', function (S) { return S.artifacts + ' (' + fmt(100 * S.artifacts / Math.max(1, S.n), 1) + '%)'; }) +
+    row('Drop-outs', function (S) { return S.gaps; }) +
+    row('RR resolution', function (S) { return fmt(S.sig.resolutionMs, 2) + ' ms'; }) +
+    row('Whole-number-BPM share', function (S) { var v = 100 * S.sig.intBpmShare; return '<span class="' + (v > 50 ? 'flag' : '') + '">' + fmt(v, 0) + '%</span>'; }) +
+    row('Repeated intervals', function (S) { return fmt(100 * S.sig.repeatShare, 0) + '%'; }) +
+    row('Breathing wave', function (S) { return S.wave ? fmt(S.wave.perMin, 1) + '/min, ±' + fmt(S.wave.ampMs, 0) + ' ms' : 'needs 1 min'; }) +
+    '</tbody>';
+
+  if (C) {
+    $('pairBlock').classList.remove('hidden');
+    var tr = function (l, v) { return '<tr><td>' + l + '</td><td>' + v + '</td></tr>'; };
+    $('pairTable').innerHTML = '<tbody>' +
+      tr('Paired intervals compared', C.n) +
+      tr('Beats matched', fmt(C.matchedPct, 1) + '%') +
+      tr('Beats only A detected', C.detA) +
+      tr('Beats only B detected', C.detB) +
+      tr('Beats lost to drop-outs', C.onlyA + C.onlyB - C.detA - C.detB) +
+      tr('Mean difference (A − B)', fmt(C.bias, 2) + ' ms') +
+      tr('95% limits of agreement', fmt(C.loa[0], 1) + ' to ' + fmt(C.loa[1], 1) + ' ms') +
+      tr('Within ±5 ms', fmt(C.within5, 0) + '%') +
+      tr('Within ±10 ms', fmt(C.within10, 0) + '%') +
+      tr('Largest difference', fmt(C.maxAbs, 0) + ' ms') +
+      tr('RMSSD on matched beats', 'A ' + fmt(C.rmssdA, 1) + ' · B ' + fmt(C.rmssdB, 1) + ' ms') +
+      tr('RMSSD difference', fmt(C.rmssdDiffPct, 1) + '%') +
+      '</tbody>';
+  } else $('pairBlock').classList.add('hidden');
+
+  var notes = [];
+  if (rec.hiddenMs > 5000) notes.push('The screen was off or the page in the background for ' + Math.round(rec.hiddenMs / 1000) + ' s; expect gaps there.');
+  if (C) notes.push('B’s clock runs ' + fmt(C.offsetMs, 0) + ' ms from A’s at the start (radio latency); beats are paired after removing that.');
+  notes.push('A beat only one strap detected means the other missed it or this one invented it; a doubled interval (an artifact) on the other strap points to a miss. Artifacts (intervals over 20% from the last good one) are left out of RMSSD, SDNN and the paired comparison.');
+  $('notes').textContent = notes.join(' ');
+  ['expRaw', 'expBeats', 'copySum'].forEach(function (b) { $(b).disabled = false; });
+  $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+function summaryText() {
+  var R = lastResult; if (!R) return '';
+  var L = ['RR Compare · ' + (R.rec.started || '').slice(0, 16).replace('T', ' ')];
+  [['A', R.A], ['B', R.B]].forEach(function (e) {
+    var S = e[1]; if (!S) return;
+    L.push(e[0] + ' ' + (R.rec.names[e[0]] || '') + ': ' + S.n + ' beats, HR ' + fmt(S.meanHr, 1) + ', RMSSD ' + fmt(S.rmssd, 1) +
+      ' ms, SDNN ' + fmt(S.sdnn, 1) + ' ms, artifacts ' + S.artifacts + ', gaps ' + S.gaps + ', whole-BPM ' + fmt(100 * S.sig.intBpmShare, 0) +
+      '%, wave ' + (S.wave ? fmt(S.wave.perMin, 1) + '/min ±' + fmt(S.wave.ampMs, 0) + ' ms' : '–'));
+  });
+  var C = R.C;
+  if (C) L.push('Paired ' + C.n + ', matched ' + fmt(C.matchedPct, 1) + '%, bias ' + fmt(C.bias, 2) + ' ms, LoA ' + fmt(C.loa[0], 1) + ' to ' +
+    fmt(C.loa[1], 1) + ' ms, ±5 ms ' + fmt(C.within5, 0) + '%, RMSSD ' + fmt(C.rmssdA, 1) + ' vs ' + fmt(C.rmssdB, 1) + ' (' + fmt(C.rmssdDiffPct, 1) + '%)');
+  L.push(R.V.lines.join(' '));
+  return L.join('\n');
+}
+function beatsCsv() {
+  var R = lastResult, L = ['sensor,beat,t_ms,rr_ms,gap,artifact,other_rr_ms'];
+  var other = { A: {}, B: {} };
+  if (R.C) R.C.pairs.forEach(function (p, k) {
+    if (!R.C.valid[k]) return;
+    other.A[p[0]] = R.B.beats[p[1]].rr; other.B[p[1]] = R.A.beats[p[0]].rr;
+  });
+  [['A', R.A], ['B', R.B]].forEach(function (e) {
+    var S = e[1]; if (!S) return;
+    S.beats.forEach(function (b, i) {
+      var o = other[e[0]][i];
+      L.push(e[0] + ',' + i + ',' + b.t.toFixed(1) + ',' + b.rr.toFixed(2) + ',' + (b.gap ? 1 : 0) + ',' + (S.flags[i] ? 1 : 0) + ',' + (o === undefined ? '' : o.toFixed(2)));
+    });
+  });
+  return L.join('\n') + '\n';
+}
+function download(name, text) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+function stamp() { return (lastResult.rec.started || new Date().toISOString()).slice(0, 16).replace(/[:T]/g, '-'); }
+
+/* ---------- chart ---------- */
+var dirty = true;
+function draw() {
+  var cv = $('chart'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  var now = clock(), from = now - 60000, series = [], lo = Infinity, hi = -Infinity;
+  ['A', 'B'].forEach(function (id) {
+    var b = buildBeats(slots[id].live).filter(function (x) { return x.t >= from && x.rr > 250 && x.rr < 2200; });
+    b.forEach(function (x) { lo = Math.min(lo, x.rr); hi = Math.max(hi, x.rr); });
+    series.push({ id: id, b: b });
+  });
+  g.font = '11px system-ui,sans-serif'; g.fillStyle = 'rgba(238,242,245,.40)';
+  if (!isFinite(lo)) { g.textAlign = 'center'; g.fillText('Waiting for beats', w / 2, h / 2); return; }
+  var pad = Math.max(25, (hi - lo) * 0.15); lo -= pad; hi += pad;
+  var L = 34, Y = function (v) { return h - 6 - (v - lo) / (hi - lo) * (h - 14); }, X = function (t) { return L + (t - from) / 60000 * (w - L - 4); };
+  var stepV = [10, 20, 25, 50, 100, 200].find(function (s) { return (hi - lo) / s <= 5; }) || 250;
+  g.strokeStyle = 'rgba(220,235,255,.08)'; g.lineWidth = 1; g.textAlign = 'right';
+  for (var v = Math.ceil(lo / stepV) * stepV; v < hi; v += stepV) {
+    g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w, Y(v)); g.stroke(); g.fillText(v, L - 5, Y(v) + 4);
+  }
+  var col = { A: '#f2c14e', B: '#5fc7c0' };
+  series.forEach(function (s) {
+    g.strokeStyle = col[s.id]; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
+    s.b.forEach(function (x, i) { if (i === 0 || x.gap) g.moveTo(X(x.t), Y(x.rr)); else g.lineTo(X(x.t), Y(x.rr)); });
+    g.stroke();
+  });
+}
+function frame() {
+  if (DEMO) demoTick();
+  if (dirty) { draw(); dirty = false; }
+  requestAnimationFrame(frame);
+}
+setInterval(function () { dirty = true; }, 500);
+
+/* ---------- wiring ---------- */
+['A', 'B'].forEach(function (id) {
+  slots[id].card.querySelector('[data-act="conn"]').addEventListener('click', function () {
+    var s = slots[id];
+    if (s.connected || s.wanted) disconnect(id); else connect(id);
+  });
+});
+$('recBtn').addEventListener('click', function () { if (recording) stopRec(); else startRec(); });
+$('expRaw').addEventListener('click', function () { download('rr-raw-' + stamp() + '.csv', toRawCsv(lastResult.rec)); });
+$('expBeats').addEventListener('click', function () { download('rr-beats-' + stamp() + '.csv', beatsCsv()); });
+$('copySum').addEventListener('click', async function () {
+  var t = summaryText();
+  try { await navigator.clipboard.writeText(t); $('copySum').textContent = 'Copied'; }
+  catch (e) { window.prompt('Copy this:', t); }
+  setTimeout(function () { $('copySum').textContent = 'Copy summary'; }, 1800);
+});
+$('loadBtn').addEventListener('click', function () { $('loadFile').click(); });
+$('loadFile').addEventListener('change', function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  f.text().then(function (txt) { var rec = fromRawCsv(txt); rec.hiddenMs = 0; showResults(rec); e.target.value = ''; });
+});
+
+if (DEMO) $('demoNote').classList.remove('hidden');
+else if (!BT) { $('noBt').classList.remove('hidden'); document.querySelectorAll('[data-act="conn"]').forEach(function (b) { b.disabled = true; }); }
+['A', 'B'].forEach(paint);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
