@@ -2,6 +2,51 @@
 
 Newest first. Dates are when the change landed in the repo.
 
+## 2026-11-30 — RR Compare: real straps broke the pairing; it now aligns intervals
+
+The first real recording, a Polar H10 against a Coospo 808S over two sessions,
+came back "not interchangeable: intervals differ by ±50 ms". Each strap's own
+figures said otherwise: RMSSD 25.8 vs 25.5 ms, SDNN 49.9 vs 49.7, the same beat
+count. The verdict was wrong.
+
+**The H10 delivers every interval 2–3 seconds after the Coospo delivers the
+same one.** Pairing assumed the two straps reported within 1.5 s of each other,
+so the true pairing was outside the search and every beat was paired with a
+neighbour. Exactly the failure the page most needed to avoid.
+
+Widening the search exposed the deeper problem: pairing by time, then
+repairing the timing at every drop-out, is fragile. Each fix (forward-only
+pairing, a stricter re-lock, keeping the current offset as a candidate)
+traded one failure for another. On real straps time is the unreliable part;
+the intervals are not. In both sessions they agree to about a millisecond.
+
+**So beats are now paired by aligning the two interval sequences**, the way DNA
+strands are aligned, by dynamic programming:
+
+- a pair costs the difference between its two intervals;
+- a beat one strap lacks is a skip, cheap where that strap has a drop-out and
+  expensive where it does not (that is a missed beat, which is rare);
+- a missed beat shows as one interval equal to two of the other strap's, and
+  pairs that way (a "merge"), so it costs one difference, not three;
+- the search runs in a band around where time says the partner is: time is too
+  rough to pair by, but unlike beat counts it does not drift with every miss.
+
+Two bugs found on the way: the cheap-skip rule first checked the wrong strap's
+drop-outs, and free leading skips let the aligner drop opening beats rather
+than pay for one later skip. The verdict also told a long recording that would
+not pair to "record at least 5 minutes"; it now says why it will not pair.
+
+**Result on the two real sessions:** 100% of beats paired, intervals agree
+within ±3 ms (Coospo about 1 ms shorter on average), RMSSD within 1%:
+interchangeable. Both straps also caught the same early beats (845 then 1342 ms
+on one, 844 then 1341 on the other), which the artifact filter leaves out.
+
+The recordings are not committed: the repo is public and they are heartbeats.
+`tools/rr-test.mjs` gained cases for a strap 2.6–4.5 s behind and a 30-minute
+session with a strap missing 3% of beats; each fails on the code it guards.
+199 of 200 random seeds pass; the one failure is the known two-late-then-lost
+packet case in gap detection, unrelated to pairing.
+
 ## 2026-11-29 — RR Compare: is a cheap strap good enough for HRV?
 
 A second page, `rr.html`, separate from the app. It connects two heart-rate

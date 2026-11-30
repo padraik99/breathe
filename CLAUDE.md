@@ -252,6 +252,24 @@ If you add a control that previews something, check it against a paused session
 as well as the home screen. Those are two different states and only one of them
 is obvious.
 
+## rr.html is a separate tool
+
+`rr.html` compares two heart-rate straps beat by beat over Web Bluetooth. It
+shares nothing with `index.html` and is checked by `node tools/rr-test.mjs`,
+which runs its analysis against simulated straps with known beats.
+
+Two things learned the hard way, both in `CHANGELOG`:
+
+- **Never pair beats by time.** A Polar H10 delivers each interval 2–3 s after
+  a Coospo delivers the same one, and a stretch between drop-outs cannot be
+  anchored closely enough to tell neighbouring beats apart. Beats are paired by
+  aligning the interval sequences; time only centres the search band.
+- **Run the tests across seeds**, not once: `for s in $(seq 1 200); do SEED=$s
+  node tools/rr-test.mjs; done`. Seed 7 passed through several versions that
+  failed a quarter of the others.
+
+Real recordings are personal data. Do not commit them to this public repo.
+
 ## Safety content is not decoration
 
 The dive tables carry a warning about hypoxic blackout and about
