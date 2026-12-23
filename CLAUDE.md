@@ -270,6 +270,13 @@ Two things learned the hard way, both in `CHANGELOG`:
 
 Real recordings are personal data. Do not commit them to this public repo.
 
+## counter/ is a separate tool too
+
+`counter/index.html` is a tap counter for another person's breathing. It shares
+nothing with `index.html` and `check.mjs` does not cover it: run a full count in
+a browser after any change. It never raises an alarm from a number, on purpose:
+pauses are normal in sleep apnea. Keep its "get the nurse" wording intact.
+
 ## Safety content is not decoration
 
 The dive tables carry a warning about hypoxic blackout and about

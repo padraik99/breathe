@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Breath counter</title>
+<meta name="claude:search" content="A phone page for counting someone's breaths while sitting with them. Tap one large round button per breath for one or two minutes, then see the rate and the longest gap, add a note, keep a list on the phone and send it to a WhatsApp chat. A short guide covers when to get the nurse and when to call family in. Dark plum screen for a dim room, silent. Also called a respiratory rate counter or breathing timer.">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Breaths"><meta name="theme-color" content="#211522">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#211522;--field:#322033;--line:#5a4059;--ink:#f8ecef;--soft:#cdb4c4;--rose:#f3a9b4;--on:#37141f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+main{max-width:520px;margin:auto;padding:20px 16px 48px}
+h1{font-size:32px;line-height:1.05;margin:0 0 4px}h2{font-size:22px;line-height:1.2;margin:40px 0 8px}p{margin:0 0 12px}
+.soft{color:var(--soft)}
+button,.wa{font:600 16px/1.2 system-ui,sans-serif;min-height:46px;padding:10px 18px;border-radius:23px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;touch-action:manipulation;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.wa{background:var(--rose);color:var(--on);border-color:var(--rose)}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+input{width:100%;min-height:46px;font:16px system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+label{display:block;margin:14px 0 6px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+#tap{display:flex;flex-direction:column;width:min(76vw,290px);aspect-ratio:1;border-radius:50%;margin:22px auto;background:var(--rose);color:var(--on);border:0;box-shadow:0 0 0 14px #4a2c43,0 0 0 28px #35213a;user-select:none;-webkit-user-select:none;transition:transform .12s}
+#tap:active{transform:scale(.96)}#num{font-size:76px;line-height:1}#hint{font-size:17px;margin-top:8px}
+#live{display:flex;justify-content:space-between;margin-top:46px;font-variant-numeric:tabular-nums}#live b{font-size:26px;display:block;line-height:1.2}#live div+div{text-align:right}
+#msg{min-height:48px;margin-top:14px;text-align:center}
+</style>
+<h1>Breath counter</h1>
+<p class="soft">Tap once each time the chest rises.</p>
+<div class="row" id="lens"><button data-l="60">1 minute</button><button data-l="120">2 minutes</button></div>
+<div style="padding-top:18px"><button id="tap"><span id="num">Start</span><span id="hint">Silent count</span></button></div>
+<div id="live"><div><b id="left">60</b>seconds left</div><div><b id="gap">0s</b>longest gap</div></div>
+<p id="msg" aria-live="polite">Two minutes is better if breathing is uneven.</p>
+<div class="row" id="runbtns" style="justify-content:center" hidden><button id="undo">Undo tap</button><button id="stop">Cancel count</button></div>
+
+<section id="res" hidden>
+<h2 id="rh"></h2>
+<p class="soft" id="rs"></p>
+<div class="row" id="states"><button data-s="Asleep">Asleep</button><button data-s="Awake">Awake</button><button data-s="Restless">Restless</button></div>
+<label for="note">Note, if any</label><input id="note" maxlength="200" autocomplete="off" placeholder="e.g. 30 minutes after a dose">
+<label for="by">Counted by</label><input id="by" maxlength="40" autocomplete="off">
+<p style="margin-top:16px"><a class="wa" id="one" target="_blank" rel="noopener">Send this count on WhatsApp</a></p>
+</section>
+
+<style>
+#log{list-style:none;margin:0 0 16px;padding:0}#log li{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center}
+#log strong{font-size:20px}.bar{height:8px;border-radius:4px;background:var(--rose);margin:4px 0 6px}#log span{color:var(--soft);display:block;overflow-wrap:anywhere}
+.know{background:var(--field);margin:40px -16px 0;padding:24px 16px}.know h2{margin-top:0}.know li{margin-bottom:8px}.know ul{padding-left:20px}
+</style>
+<h2>Counts on this phone</h2>
+<p class="soft" id="empty">Finished counts are listed here. They stay on this phone until you send them, and can disappear if the browser is cleared.</p>
+<ol id="log"></ol>
+<div class="row" id="acts" hidden><a class="wa" id="all" target="_blank" rel="noopener">Send the list on WhatsApp</a><button id="copy">Copy list</button><button id="clear">Clear list</button></div>
+<div class="row" id="undel" style="margin-top:12px" hidden><button id="restore">Undo removal</button></div>
+<p id="amsg" class="soft" aria-live="polite" style="margin-top:12px"></p>
+<style>.when h3{font-size:18px;line-height:1.3;margin:20px 0 4px}.when ul{padding-left:20px;margin:0 0 12px}.when li{margin-bottom:6px}</style>
+<section class="when"><h2>When to call the family in</h2>
+<p>No breath count can say this by itself. A low count is a reason to get the nurse. The nurse's view, with the other signs below, is the reason to call everyone.</p>
+<h3>12 to 20 a minute</h3><p>Typical for a resting adult. The person's own usual matters more.</p>
+<h3>Under 10, or clearly slower than usual</h3><p>Get the nurse. Pain medicine can slow breathing, and that can sometimes be eased, so a low count doesn't always mean the end is near.</p>
+<h3>Under 8</h3><p>Get the nurse right away, and ask: "Is it time to call the family?"</p>
+<h3>Signs to call family, at any count</h3>
+<ul><li>Deep, fast breaths that fade, stop, then start again, if that is new</li><li>The jaw moving with each breath</li><li>A wet, rattling sound in the breathing</li><li>Hands, feet or knees turning bluish or blotchy</li><li>No longer responding to voices</li><li>Very little or no urine</li></ul>
+<p>In studies of people with advanced cancer, signs like these mostly appeared in the last three days of life. Not everyone shows them, and some people die suddenly without any.</p>
+<p>If the nurse says it may be close, or it feels that way to you, call. Coming in too early is all right.</p>
+<div class="row"><a class="wa" id="heads" target="_blank" rel="noopener">Send a heads-up</a><a class="wa" id="come" target="_blank" rel="noopener">Ask everyone to come</a></div>
+<p class="soft" style="margin-top:10px">Each opens WhatsApp with a message you can change before sending. Phone anyone who might miss a message, especially at night.</p>
+</section>
+<div class="know"><h2>Reading the numbers</h2><ul>
+<li>One count says little. Learn what is usual for this person, then watch for change.</li>
+<li>Pauses can be normal for someone with sleep apnea. The gap here runs from one chest rise to the next.</li>
+<li>Call the nurse for breathing that is clearly slower or has longer pauses than usual, struggling to breathe, being much harder to wake, or signs of distress. A do-not-resuscitate order or comfort care does not change that: the nurse can bring comfort.</li>
+<li>If something looks wrong, don't wait to finish a count.</li></ul>
+<p class="soft" style="margin:0">This is a counting aid. It gives no alarms and nobody is monitoring it.</p></div>
+</main>
+<script>{
+const $=i=>document.getElementById(i),K='breath-counter-v1';
+let S={log:[],by:'',len:60},R={mode:'idle',t0:0,taps:[],cur:null,done:0},gone=null,iv=0;
+try{const d=JSON.parse(localStorage.getItem(K));if(d&&Array.isArray(d.log))S={...S,...d}}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){$('amsg').textContent="This browser isn't keeping the list. Send counts before you close the page."}};
+const longest=end=>{let p=R.t0,m=0;for(const x of [...R.taps,end]){m=Math.max(m,x-p);p=x}return m};
+const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const rate=e=>Math.round(e.n*60/e.len);
+const line=e=>`${when(e.at)}: ${rate(e)} breaths a minute (${e.n} in ${e.len}s), longest gap ${e.gap}s`+(e.state?`. ${e.state}`:'')+(e.note?`. ${e.note}`:'')+(e.by?` (${e.by})`:'');
+const wa=t=>'https://wa.me/?text='+encodeURIComponent(t);
+const list=()=>'Breathing counts\n'+S.log.slice(0,30).reverse().map(line).join('\n');
+const cur=()=>S.log.find(e=>e.id===R.cur);
+function draw(){
+ const run=R.mode==='run',c=cur();
+ $('lens').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===S.len));
+ $('lens').style.visibility=run?'hidden':'visible';$('runbtns').hidden=!run;
+ $('num').textContent=run?R.taps.length:'Start';$('hint').textContent=run?'Tap each breath':c?'Count again':'Silent count';
+ if(!run){$('left').textContent=S.len;$('gap').textContent='0s'}
+ $('res').hidden=run||!c;
+ if(c){$('rh').textContent=`${rate(c)} breaths a minute`;$('rs').textContent=`${c.n} counted in ${c.len} seconds. Longest gap ${c.gap} seconds.`;$('states').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===c.state));$('one').href=wa('Breathing count\n'+line(c))}
+ $('log').replaceChildren(...S.log.map(e=>{const li=document.createElement('li'),d=document.createElement('div'),s=document.createElement('strong'),b=document.createElement('div'),x=document.createElement('span'),r=document.createElement('button');
+  s.textContent=rate(e)+' a minute';b.className='bar';b.style.width=Math.min(100,rate(e)*2.5)+'%';x.textContent=[when(e.at),'longest gap '+e.gap+'s',e.state,e.note,e.by].filter(Boolean).join(', ');r.textContent='Remove';r.setAttribute('aria-label','Remove count from '+when(e.at));r.onclick=()=>{gone=S.log;S.log=S.log.filter(y=>y.id!==e.id);save();draw()};d.append(s,b,x);li.append(d,r);return li}));
+ $('empty').hidden=false;$('acts').hidden=!S.log.length;$('undel').hidden=!gone;$('all').href=wa(list());
+}
+function idle(m){clearInterval(iv);R.mode='idle';R.taps=[];$('msg').textContent=m;draw()}
+function tick(){const n=Date.now(),ms=S.len*1000;if(n-R.t0>=ms)return finish();$('left').textContent=Math.ceil((ms-n+R.t0)/1000);$('gap').textContent=Math.round(longest(n)/1000)+'s'}
+function finish(){clearInterval(iv);const e={id:Date.now(),at:Date.now(),n:R.taps.length,len:S.len,gap:Math.round(longest(R.t0+S.len*1000)/1000),state:'',note:'',by:S.by};
+ S.log.unshift(e);gone=null;R.mode='idle';R.cur=e.id;R.done=Date.now();save();$('note').value='';$('by').value=S.by;$('msg').textContent=`Done. ${rate(e)} breaths a minute, saved on this phone.`;draw()}
+$('tap').onclick=()=>{const n=Date.now();if(R.mode==='run'){if(n-R.t0>=S.len*1000)return finish();R.taps.push(n);$('num').textContent=R.taps.length;tick();return}
+ if(n-R.done<1500)return;R={mode:'run',t0:n,taps:[],cur:null,done:0};$('msg').textContent='Counting. One tap for each breath.';draw();clearInterval(iv);iv=setInterval(tick,200)};
+$('undo').onclick=()=>{if(R.taps.pop()){$('num').textContent=R.taps.length;tick()}};
+$('stop').onclick=()=>idle('Count cancelled. Nothing was saved.');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&R.mode==='run')idle('The page was hidden, so that count was dropped. Start again when ready.')});
+$('lens').onclick=e=>{const l=+e.target.dataset.l;if(l){S.len=l;save();draw()}};
+$('states').onclick=e=>{const s=e.target.dataset.s,c=cur();if(s&&c){c.state=c.state===s?'':s;save();draw()}};
+$('note').oninput=()=>{const c=cur();if(c){c.note=$('note').value.trim();save();draw()}};
+$('by').oninput=()=>{S.by=$('by').value.trim();const c=cur();if(c)c.by=S.by;save();draw()};
+$('clear').onclick=()=>{gone=S.log;S.log=[];save();draw()};
+$('restore').onclick=()=>{S.log=[...S.log,...gone.filter(g=>!S.log.some(e=>e.id===g.id))].sort((a,b)=>b.at-a.at);gone=null;save();draw()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(list());$('amsg').textContent='Copied. Paste it into the chat.'}catch(e){$('amsg').textContent="Couldn't copy here. Use the WhatsApp button."}};
+$('heads').href=wa("Heads-up: there's been a change, and the nurse is checking. No need to come yet, but please keep your phone on. I'll update you soon.");
+$('come').href=wa("It may be getting close. If you want to be here, please come now. If you can't, call and we'll hold the phone so you can talk. Please reply so we know you've seen this.");
+const boot=d=>{if(d&&d.R){R=d.R;const c=cur();if(c){$('note').value=c.note;$('by').value=c.by}if(R.mode==='run'){$('msg').textContent='Counting. One tap for each breath.';iv=setInterval(tick,200)}}draw()};
+boot();
+}</script></body></html>

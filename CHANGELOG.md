@@ -2,6 +2,16 @@
 
 Newest first. Dates are when the change landed in the repo.
 
+## 2026-12-22 — Breath counter: a separate page at counter/
+
+`counter/index.html` counts someone else's breaths: tap once per chest rise for
+one or two minutes, get the rate and the longest gap, add a note, send it to a
+WhatsApp chat. For bedside use, so it is dark and silent. Counts are kept in
+that phone's localStorage under `breath-counter-v1` and go nowhere unless sent.
+
+It shares nothing with `index.html`. Like the app it is one self-contained file
+with system fonts and no external requests.
+
 ## 2026-11-30 — RR Compare: real straps broke the pairing; it now aligns intervals
 
 The first real recording, a Polar H10 against a Coospo 808S over two sessions,
